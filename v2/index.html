@@ -348,6 +348,418 @@
       else img.addEventListener("load", apply);
     }
   })();
+
+  const PROC_SETS = (function buildProceduralFoliage() {
+    const PALS = [
+      {
+        trunkDark: "#4e3322", trunkMid: "#7d5438", trunkLit: "#b8875b", trunkRing: "#3a2417",
+        coconut: "#4a2e18", coconutHi: "#8b5d36",
+        frondDark: "#1c5428", frondMid: "#2f8236", frondLit: "#6eb648", frondRim: "#c2e078",
+        pineDark: "#163e28", pineMid: "#29683b", pineLit: "#599b4d", pineRim: "#b2d474",
+        bushDark: "#1b4e27", bushMid: "#2f7e38", bushLit: "#68b048",
+        blossom: "#f26b8a", blossomHi: "#ffd4dc",
+        rockDark: "#6a645a", rockMid: "#a69c8a", rockLit: "#dcd1bc"
+      },
+      {
+        trunkDark: "#3e2620", trunkMid: "#6c4332", trunkLit: "#b8784e", trunkRing: "#2d1a16",
+        coconut: "#3d2216", coconutHi: "#7a4a2a",
+        frondDark: "#1d3d24", frondMid: "#3b652f", frondLit: "#8c9a42", frondRim: "#e8be6c",
+        pineDark: "#193124", pineMid: "#345433", pineLit: "#7c8244", pineRim: "#dfa85e",
+        bushDark: "#243b24", bushMid: "#486231", bushLit: "#8d9246",
+        blossom: "#e87860", blossomHi: "#ffcaa6",
+        rockDark: "#5e4e48", rockMid: "#947a6c", rockLit: "#d6ae8c"
+      },
+      {
+        trunkDark: "#1c1026", trunkMid: "#3a1e38", trunkLit: "#8c4448", trunkRing: "#12081a",
+        coconut: "#1c0e1c", coconutHi: "#5e2a34",
+        frondDark: "#180f28", frondMid: "#2e1c3e", frondLit: "#682c4a", frondRim: "#f0864a",
+        pineDark: "#150e24", pineMid: "#271836", pineLit: "#5c2742", pineRim: "#e67c46",
+        bushDark: "#1b1028", bushMid: "#351d3e", bushLit: "#72324c",
+        blossom: "#e65e68", blossomHi: "#ffa874",
+        rockDark: "#2a1b36", rockMid: "#52324c", rockLit: "#a65c5c"
+      }
+    ];
+
+    function makeCanvas(w, h) {
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      return c;
+    }
+
+    function qPt(x0, y0, cx, cy, x1, y1, t) {
+      const mt = 1 - t;
+      return {
+        x: mt * mt * x0 + 2 * mt * t * cx + t * t * x1,
+        y: mt * mt * y0 + 2 * mt * t * cy + t * t * y1
+      };
+    }
+
+    function drawPalmFrond(g, ox, oy, ang, len, droop, color, rimColor, leaflets) {
+      const ex = ox + Math.cos(ang) * len;
+      const ey = oy + Math.sin(ang) * len + droop;
+      const cx = ox + Math.cos(ang) * len * 0.56;
+      const cy = oy + Math.sin(ang) * len * 0.45 - Math.abs(len) * 0.12;
+
+      // Arched central stem
+      g.strokeStyle = rimColor || color;
+      g.lineWidth = 2.6;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(ox, oy);
+      g.quadraticCurveTo(cx, cy, ex, ey);
+      g.stroke();
+
+      // Drooping feathered leaflets along both sides of the frond spine
+      g.fillStyle = color;
+      for (let i = 1; i <= leaflets; i++) {
+        const t = i / (leaflets + 0.6);
+        const p = qPt(ox, oy, cx, cy, ex, ey, t);
+        const pNext = qPt(ox, oy, cx, cy, ex, ey, Math.min(1, t + 0.05));
+        const tx = pNext.x - p.x;
+        const ty = pNext.y - p.y;
+        const mag = Math.hypot(tx, ty) || 1;
+        const nx = -ty / mag;
+        const ny = tx / mag;
+        const bladeLen = len * (0.28 + Math.sin(t * Math.PI) * 0.24) * (1 - t * 0.35);
+        const bladeW = 3.2 * (1 - t * 0.4);
+        const dirSide = ex >= ox ? 1 : -1;
+
+        for (let side = -1; side <= 1; side += 2) {
+          const bx = p.x + nx * side * bladeLen * 0.45 + dirSide * bladeLen * 0.22;
+          const by = p.y + Math.abs(ny) * bladeLen * 0.35 + bladeLen * (side === dirSide ? 0.85 : 0.45);
+          const mx = (p.x + bx) * 0.5 + tx / mag * bladeLen * 0.16;
+          const my = (p.y + by) * 0.5 - 2;
+          g.beginPath();
+          g.moveTo(p.x - tx / mag * bladeW, p.y - ty / mag * bladeW);
+          g.quadraticCurveTo(mx, my, bx, by);
+          g.quadraticCurveTo(mx - nx * side * 2, my + 2.5, p.x + tx / mag * bladeW, p.y + ty / mag * bladeW);
+          g.closePath();
+          g.fill();
+        }
+      }
+    }
+
+    function drawOnePalm(g, bx, by, h, lean, crownSc, pal) {
+      const tx = bx + lean;
+      const ty = by - h;
+      const cx = bx + lean * 0.36;
+      const cy = by - h * 0.50;
+
+      // Segmented ringed trunk with sunlit right edge & shaded left edge
+      const segs = 19;
+      for (let i = 0; i < segs; i++) {
+        const t0 = i / segs;
+        const t1 = (i + 1.08) / segs;
+        const p0 = qPt(bx, by, cx, cy, tx, ty, t0);
+        const p1 = qPt(bx, by, cx, cy, tx, ty, Math.min(1, t1));
+        const w0 = (13.5 * (1 - t0 * 0.68) + (i === 0 ? 5 : 0)) * crownSc;
+        const w1 = (13.5 * (1 - Math.min(1, t1) * 0.68)) * crownSc;
+        const grad = g.createLinearGradient(p0.x - w0, 0, p0.x + w0, 0);
+        grad.addColorStop(0, pal.trunkDark);
+        grad.addColorStop(0.55, pal.trunkMid);
+        grad.addColorStop(1, pal.trunkLit);
+        g.fillStyle = grad;
+        g.beginPath();
+        g.moveTo(p0.x - w0, p0.y + 1);
+        g.lineTo(p0.x + w0, p0.y + 1);
+        g.lineTo(p1.x + w1, p1.y);
+        g.lineTo(p1.x - w1, p1.y);
+        g.closePath();
+        g.fill();
+
+        // Subtle bark ring notch
+        g.strokeStyle = pal.trunkRing;
+        g.lineWidth = 1.1;
+        g.beginPath();
+        g.moveTo(p1.x - w1, p1.y + 0.5);
+        g.lineTo(p1.x + w1, p1.y + 0.5);
+        g.stroke();
+      }
+
+      // Back shadow fronds
+      const backFronds = [
+        [-2.75, 92, 46], [-2.15, 86, 30], [-0.95, 84, 30], [-0.38, 94, 48]
+      ];
+      for (let i = 0; i < backFronds.length; i++) {
+        const f = backFronds[i];
+        drawPalmFrond(g, tx, ty + 2, f[0], f[1] * crownSc, f[2] * crownSc, pal.frondDark, pal.frondDark, 12);
+      }
+
+      // Coconut cluster tucked beneath the crown
+      const nuts = [[-6, 7], [4, 9], [-1, 12], [7, 5]];
+      for (let i = 0; i < nuts.length; i++) {
+        const nx = tx + nuts[i][0] * crownSc;
+        const ny = ty + nuts[i][1] * crownSc;
+        const nr = 5.2 * crownSc;
+        const ng = g.createRadialGradient(nx + nr * 0.3, ny - nr * 0.25, 1, nx, ny, nr);
+        ng.addColorStop(0, pal.coconutHi);
+        ng.addColorStop(1, pal.coconut);
+        g.fillStyle = ng;
+        g.beginPath();
+        g.arc(nx, ny, nr, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // Mid-tone main sweeping fronds
+      const midFronds = [
+        [-3.05, 106, 62], [-2.45, 102, 44], [-1.72, 82, 24], [-1.25, 84, 26], [-0.62, 106, 46], [-0.08, 108, 64]
+      ];
+      for (let i = 0; i < midFronds.length; i++) {
+        const f = midFronds[i];
+        drawPalmFrond(g, tx, ty, f[0], f[1] * crownSc, f[2] * crownSc, pal.frondMid, pal.frondLit, 14);
+      }
+
+      // Sunlit upper/foreground fronds with bright golden rim spine
+      const topFronds = [
+        [-2.20, 88, 34], [-1.52, 74, 18], [-0.82, 94, 36], [-0.26, 98, 50]
+      ];
+      for (let i = 0; i < topFronds.length; i++) {
+        const f = topFronds[i];
+        drawPalmFrond(g, tx, ty - 2, f[0], f[1] * crownSc, f[2] * crownSc, pal.frondLit, pal.frondRim, 12);
+      }
+    }
+
+    function makePalm(pal, doubleMode) {
+      const w = doubleMode ? 340 : 280;
+      const h = 420;
+      const c = makeCanvas(w, h);
+      const g = c.getContext("2d");
+      if (doubleMode) {
+        drawOnePalm(g, w * 0.44, h - 4, 248, -42, 0.78, pal);
+        drawOnePalm(g, w * 0.54, h - 4, 326, 36, 0.98, pal);
+      } else {
+        drawOnePalm(g, w * 0.46, h - 4, 328, 34, 1.0, pal);
+      }
+      return { img: c, x: 0, y: 0, w: w, h: h };
+    }
+
+    function makeCypress(pal) {
+      const w = 260;
+      const h = 380;
+      const c = makeCanvas(w, h);
+      const g = c.getContext("2d");
+      const bx = w * 0.50;
+      const by = h - 4;
+
+      // Sculpted Mediterranean stone-pine trunk + upper forks
+      const trunkGrad = g.createLinearGradient(bx - 14, 0, bx + 14, 0);
+      trunkGrad.addColorStop(0, pal.trunkDark);
+      trunkGrad.addColorStop(0.55, pal.trunkMid);
+      trunkGrad.addColorStop(1, pal.trunkLit);
+      g.fillStyle = trunkGrad;
+      g.beginPath();
+      g.moveTo(bx - 16, by);
+      g.quadraticCurveTo(bx - 10, by - 120, bx - 7, by - 230);
+      g.lineTo(bx + 8, by - 230);
+      g.quadraticCurveTo(bx + 11, by - 120, bx + 17, by);
+      g.closePath();
+      g.fill();
+
+      // Upper limbs reaching into umbrella canopy
+      g.strokeStyle = pal.trunkDark;
+      g.lineWidth = 7;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(bx - 2, by - 210);
+      g.quadraticCurveTo(bx - 34, by - 244, bx - 58, by - 258);
+      g.moveTo(bx + 3, by - 215);
+      g.quadraticCurveTo(bx + 36, by - 248, bx + 62, by - 260);
+      g.stroke();
+
+      // Layered umbrella-pine foliage puffs (deep shadow -> mid -> sunlit top -> golden rim)
+      const puffs = [
+        [-64, -242, 46, 26], [-20, -238, 52, 28], [26, -240, 50, 28], [68, -244, 44, 25],
+        [-76, -264, 44, 28], [-34, -272, 54, 34], [14, -276, 56, 36], [58, -266, 46, 30],
+        [-48, -296, 48, 30], [0, -308, 58, 34], [46, -296, 48, 30],
+        [-22, -324, 44, 26], [20, -322, 42, 24]
+      ];
+      g.fillStyle = pal.pineDark;
+      for (let i = 0; i < puffs.length; i++) {
+        const p = puffs[i];
+        g.beginPath();
+        g.ellipse(bx + p[0], by + p[1] + 6, p[2], p[3], 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = pal.pineMid;
+      for (let i = 0; i < puffs.length; i++) {
+        const p = puffs[i];
+        g.beginPath();
+        g.ellipse(bx + p[0] + 3, by + p[1] - 1, p[2] * 0.90, p[3] * 0.86, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = pal.pineLit;
+      for (let i = 4; i < puffs.length; i++) {
+        const p = puffs[i];
+        g.beginPath();
+        g.ellipse(bx + p[0] + 8, by + p[1] - 8, p[2] * 0.74, p[3] * 0.66, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = pal.pineRim;
+      for (let i = 8; i < puffs.length; i++) {
+        const p = puffs[i];
+        g.beginPath();
+        g.ellipse(bx + p[0] + 10, by + p[1] - 13, p[2] * 0.48, p[3] * 0.36, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      return { img: c, x: 0, y: 0, w: w, h: h };
+    }
+
+    function makeBush(pal) {
+      const w = 240;
+      const h = 148;
+      const c = makeCanvas(w, h);
+      const g = c.getContext("2d");
+      const bx = w * 0.50;
+      const by = h - 4;
+
+      const lobes = [
+        [-72, -26, 40, 26], [-34, -36, 48, 34], [12, -38, 52, 36], [56, -30, 44, 30], [82, -20, 30, 20],
+        [-52, -58, 38, 30], [-8, -70, 48, 36], [38, -62, 42, 32],
+        [-22, -88, 34, 24], [18, -84, 32, 22]
+      ];
+      g.fillStyle = pal.bushDark;
+      for (let i = 0; i < lobes.length; i++) {
+        const l = lobes[i];
+        g.beginPath();
+        g.ellipse(bx + l[0], by + l[1] + 4, l[2], l[3], 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = pal.bushMid;
+      for (let i = 0; i < lobes.length; i++) {
+        const l = lobes[i];
+        g.beginPath();
+        g.ellipse(bx + l[0] + 3, by + l[1] - 2, l[2] * 0.88, l[3] * 0.84, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = pal.bushLit;
+      for (let i = 3; i < lobes.length; i++) {
+        const l = lobes[i];
+        g.beginPath();
+        g.ellipse(bx + l[0] + 8, by + l[1] - 9, l[2] * 0.68, l[3] * 0.60, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // Warm coastal bougainvillea / blossom flecks on sunlit crown
+      const blooms = [
+        [-48, -60], [-28, -82], [-6, -74], [16, -88], [34, -68], [52, -52],
+        [-64, -36], [-18, -50], [22, -56], [64, -34], [4, -92], [44, -74]
+      ];
+      for (let i = 0; i < blooms.length; i++) {
+        const px = bx + blooms[i][0];
+        const py = by + blooms[i][1];
+        g.fillStyle = pal.blossom;
+        g.beginPath();
+        g.arc(px, py, 4.2, 0, Math.PI * 2);
+        g.arc(px + 4, py + 2, 3.2, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = pal.blossomHi;
+        g.beginPath();
+        g.arc(px + 1.5, py - 1, 2.0, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // Grass blades hugging the base
+      g.strokeStyle = pal.bushLit;
+      g.lineWidth = 2.4;
+      g.lineCap = "round";
+      for (let i = -84; i <= 84; i += 14) {
+        const sway = ((i * 7) % 11) - 5;
+        g.beginPath();
+        g.moveTo(bx + i, by);
+        g.quadraticCurveTo(bx + i + sway, by - 12, bx + i + sway * 1.8, by - 18 - Math.abs(sway));
+        g.stroke();
+      }
+      return { img: c, x: 0, y: 0, w: w, h: h };
+    }
+
+    function makeRock(pal) {
+      const w = 220;
+      const h = 128;
+      const c = makeCanvas(w, h);
+      const g = c.getContext("2d");
+      const bx = w * 0.50;
+      const by = h - 4;
+
+      // Companion boulder (left)
+      g.fillStyle = pal.rockDark;
+      g.beginPath();
+      g.moveTo(bx - 88, by);
+      g.lineTo(bx - 76, by - 36);
+      g.lineTo(bx - 42, by - 46);
+      g.lineTo(bx - 22, by - 18);
+      g.lineTo(bx - 16, by);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = pal.rockMid;
+      g.beginPath();
+      g.moveTo(bx - 76, by - 36);
+      g.lineTo(bx - 42, by - 46);
+      g.lineTo(bx - 30, by - 22);
+      g.lineTo(bx - 56, by - 14);
+      g.closePath();
+      g.fill();
+
+      // Main chiseled coastal limestone boulder
+      g.fillStyle = pal.rockDark;
+      g.beginPath();
+      g.moveTo(bx - 46, by);
+      g.lineTo(bx - 38, by - 58);
+      g.lineTo(bx - 4, by - 88);
+      g.lineTo(bx + 42, by - 72);
+      g.lineTo(bx + 72, by - 34);
+      g.lineTo(bx + 78, by);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = pal.rockMid;
+      g.beginPath();
+      g.moveTo(bx - 38, by - 58);
+      g.lineTo(bx - 4, by - 88);
+      g.lineTo(bx + 42, by - 72);
+      g.lineTo(bx + 26, by - 26);
+      g.lineTo(bx - 24, by - 16);
+      g.closePath();
+      g.fill();
+
+      g.fillStyle = pal.rockLit;
+      g.beginPath();
+      g.moveTo(bx - 4, by - 88);
+      g.lineTo(bx + 42, by - 72);
+      g.lineTo(bx + 72, by - 34);
+      g.lineTo(bx + 26, by - 26);
+      g.lineTo(bx + 8, by - 52);
+      g.closePath();
+      g.fill();
+
+      // Wild coastal grass tufts around rock base
+      g.lineWidth = 2.6;
+      g.lineCap = "round";
+      const tufts = [-82, -62, -40, 28, 56, 74];
+      for (let t = 0; t < tufts.length; t++) {
+        const tx = bx + tufts[t];
+        for (let b = -2; b <= 2; b++) {
+          g.strokeStyle = b > 0 ? pal.frondLit : pal.frondMid;
+          g.beginPath();
+          g.moveTo(tx, by);
+          g.quadraticCurveTo(tx + b * 6, by - 18, tx + b * 11, by - 26 - (2 - Math.abs(b)) * 5);
+          g.stroke();
+        }
+      }
+      return { img: c, x: 0, y: 0, w: w, h: h };
+    }
+
+    return PALS.map(function (pal) {
+      return {
+        palm: makePalm(pal, false),
+        palmDouble: makePalm(pal, true),
+        cypress: makeCypress(pal),
+        bush: makeBush(pal),
+        rock: makeRock(pal)
+      };
+    });
+  })();
   const CAR_HALF = 0.084;
   const CAR_GAP = SEG * 48;
   let audioCtx = null;
@@ -491,7 +903,7 @@
     placeTraffic();
   }
 
-  function addSprite(i, kind, variant, offset) {
+  function addSprite(i, kind, variant, offset, scale, flip) {
     const seg = segments[i];
     if (!seg) return;
     if (!seg.sprites) seg.sprites = [];
@@ -500,6 +912,8 @@
       kind: kind,
       variant: variant,
       offset: offset,
+      scale: scale || 1,
+      flip: !!flip,
       z: seg.p1.world.z,
       y: seg.p1.world.y,
       t: 0,
@@ -509,6 +923,8 @@
 
   function placeSprites() {
     const n = segments.length;
+    // Track which segments hold Rasmus's hero sprites (streetlamp & KEX billboard)
+    const heroSide = new Int8Array(n);
     for (let i = 18; i < n - 16; i += 14) {
       const band = (i / 14) | 0;
       const side = band % 2 === 0 ? 1 : -1;
@@ -517,6 +933,72 @@
       const out = ((i * 13) % 4) * 0.08;
       if (sign) addSprite(i, "sign", band % 2, side * (1.72 + out));
       else addSprite(i, "tree", variant, side * ((variant === 2 ? 2.2 : 1.9) + out));
+      for (let d = -3; d <= 3; d++) {
+        if (i + d >= 0 && i + d < n) heroSide[i + d] = side;
+      }
+    }
+
+    // Populate lush OutRun coastal palms, Mediterranean pines, flowering bushes & boulders
+    for (let i = 10; i < n - 16; i += 5) {
+      const h = (i * 2654435761) >>> 0;
+      const r1 = (h & 255) / 255;
+      const r2 = ((h >>> 8) & 255) / 255;
+      const r3 = ((h >>> 16) & 255) / 255;
+
+      // 1. Outer scenic meadow band (fills the wide left/right sides with deep parallax)
+      if (i % 10 === 0) {
+        for (let side = -1; side <= 1; side += 2) {
+          const pick = (i + (side > 0 ? 3 : 0)) % 7;
+          const farOff = side * (3.1 + ((side > 0 ? r1 : r2) * 2.4));
+          const farScale = 0.85 + r3 * 0.42;
+          if (pick === 0 || pick === 3) {
+            addSprite(i, "palm", 0, farOff, farScale, side < 0);
+          } else if (pick === 1 || pick === 5) {
+            addSprite(i, "cypress", 0, farOff, farScale * 0.96, side > 0);
+          } else if (pick === 2) {
+            addSprite(i, "palmDouble", 0, farOff + side * 0.4, farScale, side < 0);
+          } else if (pick === 4) {
+            addSprite(i, "bush", 0, farOff - side * 0.4, 0.9 + r1 * 0.45, side < 0);
+          }
+        }
+      }
+
+      // 2. Inner roadside band (palms, flowering bushes & rocks framing the highway)
+      for (let side = -1; side <= 1; side += 2) {
+        // Give streetlamps and KEX billboards clear breathing room on their side
+        if (heroSide[i] === side) continue;
+        const slot = (i / 5 + (side > 0 ? 2 : 0)) | 0;
+        const mod = slot % 6;
+        if (mod === 0) {
+          // Signature OutRun palm lining the verge
+          const off = side * (1.72 + r1 * 0.48);
+          const sc = 0.88 + r2 * 0.30;
+          addSprite(i, (slot % 12 === 0) ? "palmDouble" : "palm", 0, off, sc, side < 0);
+          // Occasional bush nestled near palm roots
+          if (r3 > 0.45) {
+            addSprite(i, "bush", 0, off + side * 0.22, 0.68 + r1 * 0.24, side > 0);
+          }
+        } else if (mod === 2) {
+          // Flowering coastal bush right outside the shoulder
+          const off = side * (1.52 + r2 * 0.55);
+          addSprite(i, "bush", 0, off, 0.72 + r3 * 0.36, side < 0);
+        } else if (mod === 4) {
+          // Alternate between Mediterranean pine and sun-bleached coastal boulders
+          if ((slot % 8) === 4) {
+            addSprite(i, "cypress", 0, side * (2.15 + r1 * 0.55), 0.86 + r2 * 0.28, side > 0);
+          } else {
+            addSprite(i, "rock", 0, side * (1.58 + r3 * 0.65), 0.72 + r1 * 0.34, side < 0);
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i < n; i++) {
+      if (segments[i].sprites && segments[i].sprites.length > 1) {
+        segments[i].sprites.sort(function (a, b) {
+          return Math.abs(b.offset) - Math.abs(a.offset);
+        });
+      }
     }
   }
 
@@ -1082,7 +1564,7 @@
         ctx.restore();
       }
       drawSpriteHaze(0, -h * 0.48, h * 0.65, theme, fog);
-    } else {
+    } else if (sp.kind === "tree") {
       const h = k * 0.86;
       const w = h * (SPRITES.billboard.w / SPRITES.billboard.h);
       const bry = Math.max(2, w * 0.12);
@@ -1108,6 +1590,41 @@
         ctx.restore();
       }
       drawSpriteHaze(0, -h * 0.52, h * 0.68, theme, fog);
+    } else {
+      // Pre-rendered procedural coastal foliage (palms, cypresses, flowering bushes, rocks)
+      const setIdx = stage < 2 ? 0 : (stage < 3 ? (blendT(position) < 0.35 ? 0 : 1) : (blendT(position) < 0.35 ? 1 : 2));
+      const pSet = PROC_SETS[setIdx];
+      const sprite = pSet[sp.kind];
+      if (sprite) {
+        const sc = sp.scale || 1;
+        let h;
+        let shRxMul;
+        if (sp.kind === "palm" || sp.kind === "palmDouble") {
+          h = k * 1.18 * sc;
+          shRxMul = 0.34;
+        } else if (sp.kind === "cypress") {
+          h = k * 0.98 * sc;
+          shRxMul = 0.38;
+        } else if (sp.kind === "bush") {
+          h = k * 0.34 * sc;
+          shRxMul = 0.50;
+        } else {
+          h = k * 0.24 * sc;
+          shRxMul = 0.48;
+        }
+        const w = h * (sprite.w / sprite.h);
+        const sry = Math.max(2, w * 0.12);
+        drawGroundShadow(0, -sry * 0.55, w * shRxMul, sry, sunDir, theme.shadowAlpha * vis);
+        if (sp.flip) {
+          ctx.save();
+          ctx.scale(-1, 1);
+          drawSprite(sprite, h, true);
+          ctx.restore();
+        } else {
+          drawSprite(sprite, h, true);
+        }
+        drawSpriteHaze(0, -h * 0.48, Math.max(w, h) * 0.62, theme, fog);
+      }
     }
     ctx.restore();
   }
@@ -1507,6 +2024,28 @@
     // Crisp edge line along showcase strip
     ctx.fillStyle = rgbStr(theme.edgeLine, 0.85);
     ctx.fillRect(0, padTop + padH * 0.12, viewW, Math.max(2, padH * 0.04));
+
+    // Framing procedural palms & flowering coastal bushes along the title-screen horizon
+    const pSet = PROC_SETS[0];
+    const palmH = Math.min(viewH * 0.46, viewW * 0.32);
+    const bushH = palmH * 0.26;
+    const decor = [
+      { sp: pSet.palm, x: viewW * 0.06, y: padTop + 8, h: palmH, flip: true },
+      { sp: pSet.bush, x: viewW * 0.13, y: padTop + 10, h: bushH, flip: false },
+      { sp: pSet.palmDouble, x: viewW * 0.94, y: padTop + 8, h: palmH * 1.04, flip: false },
+      { sp: pSet.bush, x: viewW * 0.86, y: padTop + 10, h: bushH, flip: true }
+    ];
+    for (let i = 0; i < decor.length; i++) {
+      const d = decor[i];
+      const dw = d.h * (d.sp.w / d.sp.h);
+      const sd = clamp((d.x - sun.x) / (viewW * 0.55), -1, 1);
+      drawGroundShadow(d.x, d.y, dw * 0.36, Math.max(4, dw * 0.08), sd, theme.shadowAlpha);
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      if (d.flip) ctx.scale(-1, 1);
+      drawSprite(d.sp, d.h, true);
+      ctx.restore();
+    }
 
     const u = clamp(Math.min(viewW / 1280, viewH / 820), 0.55, 1.4);
     ctx.textAlign = "center";
