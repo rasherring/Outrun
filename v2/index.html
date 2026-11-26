@@ -122,7 +122,23 @@
       sunStripe: 0,
       mFar:  { shadow: [92, 124, 162], lit: [164, 186, 208], rim: [255, 236, 198], base: [218, 214, 204] },
       mMid:  { shadow: [54, 84, 108],  lit: [144, 156, 134], rim: [255, 228, 174], base: [154, 170, 164] },
-      mNear: { shadow: [30, 64, 60],   lit: [76, 122, 78],   rim: [218, 228, 156], base: [74, 114, 84] }
+      mNear: { shadow: [30, 64, 60],   lit: [76, 122, 78],   rim: [218, 228, 156], base: [74, 114, 84] },
+      grassLight: [56, 152, 62],
+      grassDark: [40, 124, 48],
+      vergeLight: [80, 168, 70],
+      vergeDark: [58, 140, 54],
+      shoulderLight: [182, 158, 118],
+      shoulderDark: [158, 134, 98],
+      roadLight: [118, 120, 128],
+      roadDark: [94, 96, 106],
+      roadGlint: [255, 226, 168],
+      rumbleLight: [246, 238, 220],
+      rumbleDark: [206, 44, 42],
+      lane: [255, 238, 186],
+      edgeLine: [242, 238, 226],
+      lampGlow: 0.36,
+      fogStrength: 0.82,
+      shadowAlpha: 0.44
     },
     {
       sky: [
@@ -148,7 +164,23 @@
       sunStripe: 0.25,
       mFar:  { shadow: [108, 92, 122], lit: [194, 148, 134], rim: [255, 208, 142], base: [226, 174, 136] },
       mMid:  { shadow: [66, 54, 86],   lit: [164, 112, 94],  rim: [255, 192, 116], base: [154, 116, 110] },
-      mNear: { shadow: [42, 32, 58],   lit: [100, 72, 68],   rim: [236, 168, 102], base: [88, 66, 78] }
+      mNear: { shadow: [42, 32, 58],   lit: [100, 72, 68],   rim: [236, 168, 102], base: [88, 66, 78] },
+      grassLight: [96, 104, 58],
+      grassDark: [72, 80, 46],
+      vergeLight: [118, 116, 68],
+      vergeDark: [90, 90, 52],
+      shoulderLight: [160, 126, 94],
+      shoulderDark: [136, 104, 78],
+      roadLight: [106, 98, 106],
+      roadDark: [82, 76, 86],
+      roadGlint: [255, 192, 118],
+      rumbleLight: [236, 214, 188],
+      rumbleDark: [188, 46, 48],
+      lane: [255, 216, 148],
+      edgeLine: [230, 214, 194],
+      lampGlow: 0.72,
+      fogStrength: 0.88,
+      shadowAlpha: 0.40
     },
     {
       sky: [
@@ -174,7 +206,23 @@
       sunStripe: 0.85,
       mFar:  { shadow: [78, 36, 82],   lit: [176, 78, 86],   rim: [255, 162, 78],  base: [206, 98, 78] },
       mMid:  { shadow: [46, 22, 62],   lit: [128, 52, 68],   rim: [255, 138, 66],  base: [124, 52, 74] },
-      mNear: { shadow: [24, 12, 38],   lit: [72, 30, 48],    rim: [224, 98, 56],   base: [58, 24, 48] }
+      mNear: { shadow: [24, 12, 38],   lit: [72, 30, 48],    rim: [224, 98, 56],   base: [58, 24, 48] },
+      grassLight: [70, 44, 78],
+      grassDark: [48, 30, 58],
+      vergeLight: [88, 52, 80],
+      vergeDark: [64, 36, 60],
+      shoulderLight: [116, 74, 72],
+      shoulderDark: [92, 58, 60],
+      roadLight: [82, 70, 88],
+      roadDark: [62, 52, 70],
+      roadGlint: [255, 148, 78],
+      rumbleLight: [226, 180, 152],
+      rumbleDark: [176, 36, 56],
+      lane: [255, 190, 118],
+      edgeLine: [214, 176, 160],
+      lampGlow: 1.00,
+      fogStrength: 0.92,
+      shadowAlpha: 0.36
     }
   ];
 
@@ -191,19 +239,7 @@
   const RACE_SECS = 80;
   const COUNT_SECS = 3;
 
-  const PAL = {
-    light: { road: "#848894", grass: "#22c240", rumble: "#f6f1e4", lane: "#fff3c2" },
-    dark:  { road: "#555a68", grass: "#12962c", rumble: "#d10e18", lane: null }
-  };
   const GRASS_BLEND = SEG * 64;
-  const GRASS_RGB = {
-    light: [[34, 194, 64], [92, 34, 124], [74, 44, 20]],
-    dark: [[18, 150, 44], [42, 14, 58], [36, 20, 10]]
-  };
-  const ROAD_RGB = {
-    light: [132, 136, 148],
-    dark: [85, 90, 104]
-  };
 
   const canvas = document.getElementById("c");
   const ctx = canvas.getContext("2d");
@@ -709,40 +745,35 @@
     return u * u * (3 - 2 * u);
   }
 
-  function grassColor(dark, t) {
-    const pair = dark ? GRASS_RGB.dark : GRASS_RGB.light;
-    const i = stage >= 3 ? 1 : 0;
-    const a = pair[i];
-    const b = pair[i + 1];
-    if (stage < 2 || t <= 0) return "rgb(" + a[0] + "," + a[1] + "," + a[2] + ")";
-    if (t >= 1) return "rgb(" + b[0] + "," + b[1] + "," + b[2] + ")";
-    return "rgb(" +
-      Math.round(a[0] + (b[0] - a[0]) * t) + "," +
-      Math.round(a[1] + (b[1] - a[1]) * t) + "," +
-      Math.round(a[2] + (b[2] - a[2]) * t) + ")";
-  }
-
-  function shadeRoad(dark, grade) {
-    const base = dark ? ROAD_RGB.dark : ROAD_RGB.light;
+  function shadeSurface(base, grade, glintRgb, upAmt, downAmt) {
     const g = clamp(grade / 0.22, -1, 1);
-    let r, gc, b;
     if (g >= 0) {
-      const k = g * 0.72;
-      r = base[0] * (1 - k);
-      gc = base[1] * (1 - k * 0.8);
-      b = base[2] * (1 - k * 0.52);
-    } else {
-      const k = -g * 0.64;
-      r = base[0] + (250 - base[0]) * k;
-      gc = base[1] + (236 - base[1]) * k;
-      b = base[2] + (208 - base[2]) * k;
+      const k = g * upAmt;
+      return [
+        base[0] * (1 - k),
+        base[1] * (1 - k * 0.84),
+        base[2] * (1 - k * 0.56)
+      ];
     }
-    return "rgb(" + (r + 0.5 | 0) + "," + (gc + 0.5 | 0) + "," + (b + 0.5 | 0) + ")";
+    const k = -g * downAmt;
+    return [
+      base[0] + (glintRgb[0] - base[0]) * k,
+      base[1] + (glintRgb[1] - base[1]) * k,
+      base[2] + (glintRgb[2] - base[2]) * k
+    ];
   }
 
-  function drawSeg(s) {
+  function fogRgb(c, theme, fog) {
+    if (fog <= 0.005) return rgbStr(c);
+    return rgbStr(mixRgb(c, theme.horizonHaze, fog));
+  }
+
+  function drawSeg(s, theme, sun) {
     const x1 = s.x1, y1 = s.y1, w1 = s.w1;
     const x2 = s.x2, y2 = s.y2, w2 = s.w2;
+    const fog = s.fog;
+    const dark = s.dark;
+    const grade = s.grade;
     const r1 = w1 / 5;
     const r2 = w2 / 5;
     const ol1 = x1 - w1 - r1;
@@ -750,19 +781,74 @@
     const ol2 = x2 - w2 - r2;
     const or2 = x2 + w2 + r2;
 
-    quad(0, y1, ol1, y1, ol2, y2, 0, y2, s.grass);
-    quad(or1, y1, viewW, y1, viewW, y2, or2, y2, s.grass);
-    quad(ol1, y1, x1 - w1, y1, x2 - w2, y2, ol2, y2, s.rumble);
-    quad(or1, y1, x1 + w1, y1, x2 + w2, y2, or2, y2, s.rumble);
-    quad(x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2, s.road);
-    if (s.lane) {
-      const h1 = w1 / 36;
-      const h2 = w2 / 36;
-      quad(x1 - h1, y1, x1 + h1, y1, x2 + h2, y2, x2 - h2, y2, s.lane);
+    const grassBase = shadeSurface(dark ? theme.grassDark : theme.grassLight, grade, theme.roadGlint, 0.30, 0.22);
+    const grassCol = fogRgb(grassBase, theme, fog);
+    quad(0, y1, ol1, y1, ol2, y2, 0, y2, grassCol);
+    quad(or1, y1, viewW, y1, viewW, y2, or2, y2, grassCol);
+
+    const detail = w1 > 16 && fog < 0.78;
+    if (detail) {
+      // Sunlit verge strip transitioning grass toward the road
+      const v1 = w1 * 0.72;
+      const v2 = w2 * 0.72;
+      const vergeBase = shadeSurface(dark ? theme.vergeDark : theme.vergeLight, grade, theme.roadGlint, 0.26, 0.26);
+      const vergeCol = fogRgb(vergeBase, theme, fog);
+      quad(ol1 - v1, y1, ol1, y1, ol2, y2, ol2 - v2, y2, vergeCol);
+      quad(or1, y1, or1 + v1, y1, or2 + v2, y2, or2, y2, vergeCol);
+
+      // Gravel / sandy coastal shoulder right outside the rumble strips
+      const sh1 = w1 * 0.24;
+      const sh2 = w2 * 0.24;
+      const shBase = shadeSurface(dark ? theme.shoulderDark : theme.shoulderLight, grade, theme.roadGlint, 0.34, 0.26);
+      const shCol = fogRgb(shBase, theme, fog);
+      quad(ol1 - sh1, y1, ol1, y1, ol2, y2, ol2 - sh2, y2, shCol);
+      quad(or1, y1, or1 + sh1, y1, or2 + sh2, y2, or2, y2, shCol);
+    }
+
+    // Shaded rumble strips
+    const rumbleBase = shadeSurface(dark ? theme.rumbleDark : theme.rumbleLight, grade, theme.roadGlint, 0.36, 0.20);
+    const rumbleCol = fogRgb(rumbleBase, theme, fog);
+    quad(ol1, y1, x1 - w1, y1, x2 - w2, y2, ol2, y2, rumbleCol);
+    quad(or1, y1, x1 + w1, y1, x2 + w2, y2, or2, y2, rumbleCol);
+
+    // Asphalt road surface with grade lighting + horizon fog
+    const roadBase = shadeSurface(dark ? theme.roadDark : theme.roadLight, grade, theme.roadGlint, 0.62, 0.48);
+    quad(x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2, fogRgb(roadBase, theme, fog));
+
+    if (detail) {
+      const vis = 1 - fog;
+      // Subtle darker worn tire-track bands in each lane
+      const trackCol = "rgba(10, 12, 22," + (0.13 * vis).toFixed(3) + ")";
+      quad(x1 - w1 * 0.64, y1, x1 - w1 * 0.34, y1, x2 - w2 * 0.34, y2, x2 - w2 * 0.64, y2, trackCol);
+      quad(x1 + w1 * 0.34, y1, x1 + w1 * 0.64, y1, x2 + w2 * 0.64, y2, x2 + w2 * 0.34, y2, trackCol);
+
+      // Subtle sunlit sheen on asphalt when aligned with the sun or rolling over crests
+      const sunAlign = clamp(1 - Math.abs(x1 - sun.x) / (viewW * 0.58), 0, 1);
+      const slopeBoost = clamp(0.55 - grade * 2.2, 0.12, 1.0);
+      const glintAlpha = sunAlign * slopeBoost * vis * 0.20;
+      if (glintAlpha > 0.015) {
+        const gOff = clamp((sun.x - x1) / (viewW * 0.75), -0.42, 0.42);
+        const gw1 = w1 * 0.38;
+        const gw2 = w2 * 0.38;
+        const gx1 = x1 + w1 * gOff;
+        const gx2 = x2 + w2 * gOff;
+        quad(gx1 - gw1, y1, gx1 + gw1, y1, gx2 + gw2, y2, gx2 - gw2, y2, rgbStr(theme.roadGlint, glintAlpha));
+      }
+
+      // Crisp road edge lines just inside the rumble strips
+      const edgeCol = fogRgb(theme.edgeLine, theme, fog);
+      quad(x1 - w1 * 0.96, y1, x1 - w1 * 0.915, y1, x2 - w2 * 0.915, y2, x2 - w2 * 0.96, y2, edgeCol);
+      quad(x1 + w1 * 0.915, y1, x1 + w1 * 0.96, y1, x2 + w2 * 0.96, y2, x2 + w2 * 0.915, y2, edgeCol);
+    }
+
+    if (!dark) {
+      const h1 = w1 / 34;
+      const h2 = w2 / 34;
+      quad(x1 - h1, y1, x1 + h1, y1, x2 + h2, y2, x2 - h2, y2, fogRgb(theme.lane, theme, fog));
     }
   }
 
-  function drawFinish(s) {
+  function drawFinish(s, theme) {
     const yA = s.y1;
     const yB = s.y2;
     const xAl = s.x1 - s.w1;
@@ -770,6 +856,8 @@
     const xBl = s.x2 - s.w2;
     const xBr = s.x2 + s.w2;
     const cols = 8;
+    const lightCol = fogRgb([255, 252, 240], theme, s.fog);
+    const darkCol = fogRgb([18, 19, 24], theme, s.fog);
     for (let i = 0; i < cols; i++) {
       const u0 = i / cols;
       const u1 = (i + 1) / cols;
@@ -778,12 +866,12 @@
         xAl + (xAr - xAl) * u1, yA,
         xBl + (xBr - xBl) * u1, yB,
         xBl + (xBr - xBl) * u0, yB,
-        (i + s.band) % 2 ? "#fffef8" : "#101114"
+        (i + s.band) % 2 ? lightCol : darkCol
       );
     }
   }
 
-  function drawGate(g) {
+  function drawGate(g, theme, sun) {
     const w = g.w;
     const x = g.x;
     const y = g.y;
@@ -794,15 +882,55 @@
     const top = y - postH;
     const bx = x - half - postW * 0.5;
     const bw = half * 2 + postW;
-    ctx.fillStyle = "#241c14";
+    const dist = clamp(g.cz / (DRAW * SEG), 0, 1);
+    const fog = clamp(Math.pow(dist, 1.85) * theme.fogStrength, 0, 0.85);
+    const vis = 1 - fog;
+
+    // Ground shadows under gate posts
+    const sunDir = clamp((x - sun.x) / (viewW * 0.55), -1, 1);
+    drawGroundShadow(bx + postW * 0.5, y, postW * 2.2, Math.max(2, postW * 0.6), sunDir, theme.shadowAlpha * vis);
+    drawGroundShadow(bx + bw - postW * 0.5, y, postW * 2.2, Math.max(2, postW * 0.6), sunDir, theme.shadowAlpha * vis);
+
+    // Metallic shaded posts with sunlit edge
+    const postDark = fogRgb([34, 28, 28], theme, fog);
+    const postMid = fogRgb([72, 64, 66], theme, fog);
+    const postHi = fogRgb(mixRgb([148, 140, 134], theme.roadGlint, 0.45), theme, fog);
+    const leftPost = ctx.createLinearGradient(bx, 0, bx + postW, 0);
+    leftPost.addColorStop(0, sunDir > 0 ? postDark : postHi);
+    leftPost.addColorStop(0.5, postMid);
+    leftPost.addColorStop(1, sunDir > 0 ? postHi : postDark);
+    ctx.fillStyle = leftPost;
     ctx.fillRect(bx, top, postW, postH);
-    ctx.fillRect(bx + bw - postW, top, postW, postH);
-    ctx.fillStyle = "#ffe14a";
+
+    const rx = bx + bw - postW;
+    const rightPost = ctx.createLinearGradient(rx, 0, rx + postW, 0);
+    rightPost.addColorStop(0, sunDir > 0 ? postDark : postHi);
+    rightPost.addColorStop(0.5, postMid);
+    rightPost.addColorStop(1, sunDir > 0 ? postHi : postDark);
+    ctx.fillStyle = rightPost;
+    ctx.fillRect(rx, top, postW, postH);
+
+    // Subtle banner drop shadow onto posts
+    ctx.fillStyle = "rgba(8, 10, 20," + (0.34 * vis).toFixed(3) + ")";
+    ctx.fillRect(bx, top + bh, postW, bh * 0.22);
+    ctx.fillRect(rx, top + bh, postW, bh * 0.22);
+
+    // Banner with warm golden gradient and specular top edge
+    const banGrad = ctx.createLinearGradient(0, top, 0, top + bh);
+    banGrad.addColorStop(0, fogRgb([255, 238, 126], theme, fog));
+    banGrad.addColorStop(0.55, fogRgb([255, 214, 62], theme, fog));
+    banGrad.addColorStop(1, fogRgb([224, 162, 34], theme, fog));
+    ctx.fillStyle = banGrad;
     ctx.fillRect(bx, top, bw, bh);
-    ctx.strokeStyle = "#1a0708";
+
+    ctx.fillStyle = "rgba(255, 254, 240," + (0.45 * vis).toFixed(3) + ")";
+    ctx.fillRect(bx, top, bw, Math.max(1.5, bh * 0.11));
+
+    ctx.strokeStyle = fogRgb([26, 10, 14], theme, fog);
     ctx.lineWidth = Math.max(2, bh * 0.08);
     ctx.strokeRect(bx, top, bw, bh);
-    ctx.fillStyle = "#1a0708";
+
+    ctx.fillStyle = fogRgb([26, 10, 14], theme, fog);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const label = g.label;
@@ -813,6 +941,52 @@
       ctx.font = "italic " + fs + "px Impact, 'Arial Black', sans-serif";
     }
     ctx.fillText(label, x, top + bh * 0.52);
+  }
+
+  function drawGroundShadow(cx, cy, rx, ry, sunDir, alpha) {
+    if (alpha <= 0.01 || rx < 1 || ry < 0.5) return;
+    // Soft directional cast shadow stretched away from the sun
+    const castX = cx + sunDir * rx * 0.42;
+    const castY = cy + ry * 0.12;
+    ctx.save();
+    ctx.translate(castX, castY);
+    ctx.scale(1, ry / rx);
+    const cg = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx * 1.18);
+    cg.addColorStop(0, "rgba(8, 10, 22," + (alpha * 0.72).toFixed(3) + ")");
+    cg.addColorStop(0.65, "rgba(8, 10, 22," + (alpha * 0.34).toFixed(3) + ")");
+    cg.addColorStop(1, "rgba(8, 10, 22, 0)");
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx * 1.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Tight dark ambient-occlusion contact shadow directly under base
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, ry / rx);
+    const ag = ctx.createRadialGradient(0, 0, 0, 0, 0, rx * 0.78);
+    ag.addColorStop(0, "rgba(4, 6, 14," + Math.min(0.68, alpha * 1.15).toFixed(3) + ")");
+    ag.addColorStop(0.65, "rgba(4, 6, 14," + (alpha * 0.42).toFixed(3) + ")");
+    ag.addColorStop(1, "rgba(4, 6, 14, 0)");
+    ctx.fillStyle = ag;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx * 0.78, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSpriteHaze(cx, cy, r, theme, fog) {
+    if (fog < 0.24 || r < 4) return;
+    const a = clamp((fog - 0.24) * 0.58, 0, 0.42);
+    const g = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r);
+    g.addColorStop(0, rgbStr(theme.horizonHaze, a));
+    g.addColorStop(0.7, rgbStr(theme.horizonHaze, a * 0.45));
+    g.addColorStop(1, rgbStr(theme.horizonHaze, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   function projectSpriteY(worldY, cz, camY) {
@@ -841,12 +1015,17 @@
     return sp;
   }
 
-  function drawRoadside(sp) {
+  function drawRoadside(sp, theme, sun) {
     if (sp.hidden) return;
     const clipBottom = (sp.clipY < sp.lineU ? sp.clipY : sp.lineU) - 1;
     if (!(clipBottom > 1)) return;
     const leftKeep = sp.roadX - sp.roadW - 1;
     const rightKeep = sp.roadX + sp.roadW + 1;
+    const dist = clamp(sp.cz / (DRAW * SEG), 0, 1);
+    const fog = clamp(Math.pow(dist, 1.85) * theme.fogStrength, 0, 0.88);
+    const vis = 1 - fog;
+    const sunDir = clamp((sp.sx - sun.x) / (viewW * 0.55), -1, 1);
+
     ctx.save();
     ctx.beginPath();
     if (leftKeep > 0) ctx.rect(0, 0, leftKeep < viewW ? leftKeep : viewW, clipBottom);
@@ -857,8 +1036,79 @@
     ctx.clip();
     ctx.translate(sp.sx, sp.sy);
     const k = sp.sk;
-    if (sp.kind === "sign") drawSprite(SPRITES.sign, k * 0.74, true);
-    else drawSprite(SPRITES.billboard, k * 0.86, true);
+
+    if (sp.kind === "sign") {
+      const h = k * 0.74;
+      const w = h * (SPRITES.sign.w / SPRITES.sign.h);
+      const sry = Math.max(2, w * 0.18);
+      drawGroundShadow(0, -sry * 0.55, w * 0.68, sry, sunDir, theme.shadowAlpha * vis);
+
+      // Warm pool of lamplight cast on the ground in golden hour / dusk
+      if (theme.lampGlow > 0.25 && vis > 0.12 && h > 16) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.translate(w * 0.14, -sry * 0.65);
+        ctx.scale(1, 0.30);
+        const gr = w * 1.45;
+        const gg = ctx.createRadialGradient(0, 0, 0, 0, 0, gr);
+        gg.addColorStop(0, "rgba(255, 198, 108," + (0.28 * theme.lampGlow * vis).toFixed(3) + ")");
+        gg.addColorStop(0.55, "rgba(255, 166, 76," + (0.10 * theme.lampGlow * vis).toFixed(3) + ")");
+        gg.addColorStop(1, "rgba(255, 166, 76, 0)");
+        ctx.fillStyle = gg;
+        ctx.beginPath();
+        ctx.arc(0, 0, gr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      drawSprite(SPRITES.sign, h, true);
+
+      // Warm additive lantern glow around the vintage streetlamp head
+      if (vis > 0.10 && h > 12) {
+        const lx = w * 0.155;
+        const ly = -h * 0.855;
+        const glowR = h * (0.17 + theme.lampGlow * 0.14);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const lg = ctx.createRadialGradient(lx, ly, glowR * 0.06, lx, ly, glowR);
+        lg.addColorStop(0, "rgba(255, 248, 210," + (0.72 * theme.lampGlow * vis).toFixed(3) + ")");
+        lg.addColorStop(0.32, "rgba(255, 200, 106," + (0.44 * theme.lampGlow * vis).toFixed(3) + ")");
+        lg.addColorStop(0.7, "rgba(255, 148, 56," + (0.14 * theme.lampGlow * vis).toFixed(3) + ")");
+        lg.addColorStop(1, "rgba(255, 148, 56, 0)");
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(lx, ly, glowR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      drawSpriteHaze(0, -h * 0.48, h * 0.65, theme, fog);
+    } else {
+      const h = k * 0.86;
+      const w = h * (SPRITES.billboard.w / SPRITES.billboard.h);
+      const bry = Math.max(2, w * 0.12);
+      drawGroundShadow(0, -bry * 0.55, w * 0.56, bry, sunDir, theme.shadowAlpha * vis);
+      drawSprite(SPRITES.billboard, h, true);
+
+      // Subtle overhead billboard floodlight glints in golden hour / dusk
+      if (theme.lampGlow > 0.35 && vis > 0.12 && h > 20) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const lights = [[-w * 0.08, -h * 0.90], [w * 0.34, -h * 0.83]];
+        for (let i = 0; i < lights.length; i++) {
+          const flR = w * 0.22;
+          const fg = ctx.createRadialGradient(lights[i][0], lights[i][1], 0, lights[i][0], lights[i][1], flR);
+          fg.addColorStop(0, "rgba(255, 242, 206," + (0.52 * theme.lampGlow * vis).toFixed(3) + ")");
+          fg.addColorStop(0.45, "rgba(255, 206, 134," + (0.18 * theme.lampGlow * vis).toFixed(3) + ")");
+          fg.addColorStop(1, "rgba(255, 206, 134, 0)");
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(lights[i][0], lights[i][1], flR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      drawSpriteHaze(0, -h * 0.52, h * 0.68, theme, fog);
+    }
     ctx.restore();
   }
 
@@ -884,16 +1134,25 @@
     return car;
   }
 
-  function paintQueued(sp) {
-    if (sp.kind === "car") drawTrafficCar(sp);
-    else drawRoadside(sp);
+  function paintQueued(sp, theme, sun) {
+    if (sp.kind === "car") drawTrafficCar(sp, theme, sun);
+    else drawRoadside(sp, theme, sun);
   }
 
-  function drawTrafficCar(sp) {
+  function drawTrafficCar(sp, theme, sun) {
     if (!(sp.cz > 0.05)) return;
     const near = sp.cz < SEG * 48;
     if (sp.hidden && !near) return;
     const clipBottom = (sp.clipY < sp.lineU ? sp.clipY : sp.lineU) - 1;
+    const dist = clamp(sp.cz / (DRAW * SEG), 0, 1);
+    const fog = clamp(Math.pow(dist, 1.85) * theme.fogStrength, 0, 0.86);
+    const vis = 1 - fog;
+    const carW = sp.sk * 0.35 * 0.48;
+    const variant = sp.variant % 3;
+    const sprite = SPRITES.cars[variant];
+    const carH = carW * (sprite.h / sprite.w);
+    const sunDir = clamp((sp.sx - sun.x) / (viewW * 0.55), -1, 1);
+
     ctx.save();
     if (!near && clipBottom > 1) {
       ctx.beginPath();
@@ -901,7 +1160,41 @@
       ctx.clip();
     }
     ctx.translate(sp.sx, sp.sy);
-    drawSprite(SPRITES.cars[sp.variant % 3], sp.sk * 0.35 * 0.48, false);
+
+    // Contact & cast shadow grounding the traffic car on the asphalt
+    drawGroundShadow(0, -carH * 0.02, carW * 0.58, Math.max(2, carW * 0.14), sunDir, (theme.shadowAlpha + 0.10) * vis);
+    drawSprite(sprite, carW, false);
+
+    // Subtle dusk light glow (tail lights on cars, blue LED strip on robot vacuum)
+    if (theme.lampGlow > 0.35 && vis > 0.14 && carW > 18) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      if (variant === 2) {
+        const g = ctx.createRadialGradient(carW * 0.16, -carH * 0.18, 0, carW * 0.16, -carH * 0.18, carW * 0.24);
+        g.addColorStop(0, "rgba(110, 195, 255," + (0.48 * theme.lampGlow * vis).toFixed(3) + ")");
+        g.addColorStop(1, "rgba(60, 140, 255, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(carW * 0.16, -carH * 0.18, carW * 0.24, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const ty = variant === 0 ? -carH * 0.47 : -carH * 0.28;
+        const tx = carW * 0.38;
+        const lr = carW * 0.15;
+        for (let side = -1; side <= 1; side += 2) {
+          const tg = ctx.createRadialGradient(side * tx, ty, 0, side * tx, ty, lr);
+          tg.addColorStop(0, "rgba(255, 92, 54," + (0.50 * theme.lampGlow * vis).toFixed(3) + ")");
+          tg.addColorStop(1, "rgba(255, 42, 24, 0)");
+          ctx.fillStyle = tg;
+          ctx.beginPath();
+          ctx.arc(side * tx, ty, lr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    drawSpriteHaze(0, -carH * 0.45, Math.max(carW, carH) * 0.72, theme, fog);
     ctx.restore();
   }
 
@@ -922,18 +1215,72 @@
     );
   }
 
-  function drawCar() {
+  function drawCar(theme, sun) {
     const off = Math.abs(playerX) > 1;
     const sp = speed / maxSpeed;
     const bob = off ? Math.sin(position * 0.045) * 3.2 * sp : 0;
     const sc = Math.min(viewW * 0.14, viewH * 0.3) / 160 * 1.4;
     const lean = wheel;
+    const cx = viewW / 2 + lean * 24;
+    const cy = viewH - 2 + bob;
+    const sunDir = clamp((cx - sun.x) / (viewW * 0.55), -1, 1);
+    const brakingNow = phase === "race" && !!(held.ArrowDown || held.s);
+    const tailPower = brakingNow ? 1.0 : (0.14 + theme.lampGlow * 0.32);
+
+    // Grounded contact + directional cast shadow underneath the player car
+    drawGroundShadow(cx, viewH - 6, 94 * sc, 20 * sc, sunDir, theme.shadowAlpha + 0.16);
+
+    // Red tail/brake light reflection spill onto the asphalt behind the bumper
+    if (tailPower > 0.12) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.translate(cx, viewH - 6);
+      ctx.scale(1, 0.28);
+      const rSpill = (brakingNow ? 112 : 82) * sc;
+      const sg = ctx.createRadialGradient(0, 0, 8 * sc, 0, 0, rSpill);
+      sg.addColorStop(0, "rgba(255, 48, 28," + (0.36 * tailPower).toFixed(3) + ")");
+      sg.addColorStop(0.55, "rgba(220, 26, 20," + (0.14 * tailPower).toFixed(3) + ")");
+      sg.addColorStop(1, "rgba(220, 26, 20, 0)");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(0, 0, rSpill, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     ctx.save();
-    ctx.translate(viewW / 2 + lean * 24, viewH - 2 + bob);
+    ctx.translate(cx, cy);
     ctx.rotate(lean * 0.07);
     ctx.scale(sc, sc * (1 - clamp(hillGrade, -0.3, 0.3) * 0.18));
     drawSprite(SPRITES.player, 156, false);
+
+    // Dynamic brake light & rear LED light-bar glow on player.png
+    if (tailPower > 0.12) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const barY = -55;
+      const sideR = brakingNow ? 34 : 21;
+      for (let side = -1; side <= 1; side += 2) {
+        const lx = side * 54;
+        const g = ctx.createRadialGradient(lx, barY, 2, lx, barY, sideR);
+        g.addColorStop(0, "rgba(255, 196, 132," + (0.72 * tailPower).toFixed(3) + ")");
+        g.addColorStop(0.35, "rgba(255, 58, 28," + (0.56 * tailPower).toFixed(3) + ")");
+        g.addColorStop(1, "rgba(255, 30, 18, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(lx, barY, sideR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Continuous horizontal LED bar glow across the rear
+      const barH = brakingNow ? 14 : 8;
+      const bg = ctx.createLinearGradient(0, barY - barH, 0, barY + barH);
+      bg.addColorStop(0, "rgba(255, 44, 24, 0)");
+      bg.addColorStop(0.5, "rgba(255, 92, 46," + (0.58 * tailPower).toFixed(3) + ")");
+      bg.addColorStop(1, "rgba(255, 44, 24, 0)");
+      ctx.fillStyle = bg;
+      ctx.fillRect(-56, barY - barH, 112, barH * 2);
+      ctx.restore();
+    }
     ctx.restore();
   }
 
@@ -1105,7 +1452,7 @@
     }
   }
 
-  function drawTitleSprite(sp, cx, footY, maxW, maxH) {
+  function drawTitleSprite(sp, cx, footY, maxW, maxH, sunDir, shadowAlpha) {
     const img = sp.img;
     if (!img || (img instanceof HTMLImageElement && !img.complete)) return;
     const iw = img.naturalWidth || img.width;
@@ -1117,32 +1464,49 @@
       dw = maxW;
       dh = dw * sp.h / sp.w;
     }
+    drawGroundShadow(cx, footY - dh * 0.02, dw * 0.52, Math.max(6, dw * 0.10), sunDir, shadowAlpha);
     ctx.drawImage(img, sp.x, sp.y, sp.w, sp.h, cx - dw / 2, footY - dh, dw, dh);
   }
 
   function drawTitle() {
-    const sky = ctx.createLinearGradient(0, 0, 0, viewH);
-    sky.addColorStop(0, "rgb(214,248,255)");
-    sky.addColorStop(0.28, "rgb(46,168,236)");
-    sky.addColorStop(0.62, "rgb(14,72,176)");
-    sky.addColorStop(1, "rgb(6,20,72)");
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, viewW, viewH);
+    const theme = THEMES[0];
+    const horizonY = Math.max(4, viewH * 0.60);
+    const sun = { x: viewW * 0.74, y: horizonY * 0.44, r: Math.max(28, viewH * 0.062) };
 
-    const footY = viewH * 0.74;
-    ctx.fillStyle = "#12962c";
-    ctx.fillRect(0, footY, viewW, viewH - footY);
-    ctx.fillStyle = "#22c240";
-    ctx.fillRect(0, footY, viewW, Math.max(6, viewH * 0.018));
+    drawSky(horizonY, theme, sun);
+    drawHorizon(horizonY, theme, sun);
 
-    const padW = Math.min(viewW * 0.92, viewW - 24);
-    const padH = Math.max(18, viewH * 0.045);
-    const padX = (viewW - padW) / 2;
-    const padY = footY - padH * 0.35;
-    ctx.fillStyle = "#555a68";
-    ctx.fillRect(padX, padY, padW, padH);
-    ctx.fillStyle = "#848894";
-    ctx.fillRect(padX, padY, padW, Math.max(3, padH * 0.22));
+    const footY = viewH * 0.76;
+
+    // Sunlit coastal verge & grass below the mountains
+    const groundGrad = ctx.createLinearGradient(0, horizonY, 0, viewH);
+    groundGrad.addColorStop(0, rgbStr(mixRgb(theme.vergeLight, theme.horizonHaze, 0.45)));
+    groundGrad.addColorStop(0.28, rgbStr(theme.grassLight));
+    groundGrad.addColorStop(1, rgbStr(theme.grassDark));
+    ctx.fillStyle = groundGrad;
+    ctx.fillRect(0, horizonY, viewW, viewH - horizonY);
+
+    // Warm asphalt showcase strip with sunlit sheen and curb edge
+    const padTop = footY - Math.max(16, viewH * 0.038);
+    const padH = Math.max(38, viewH * 0.095);
+    const roadGrad = ctx.createLinearGradient(0, padTop, 0, padTop + padH);
+    roadGrad.addColorStop(0, rgbStr(theme.shoulderLight));
+    roadGrad.addColorStop(0.10, rgbStr(theme.roadLight));
+    roadGrad.addColorStop(0.85, rgbStr(theme.roadDark));
+    roadGrad.addColorStop(1, rgbStr(theme.shoulderDark));
+    ctx.fillStyle = roadGrad;
+    ctx.fillRect(0, padTop, viewW, padH);
+
+    // Subtle sunlit asphalt sheen aligned under the sun
+    const sheen = ctx.createRadialGradient(sun.x, padTop + padH * 0.35, 10, sun.x, padTop + padH * 0.35, viewW * 0.42);
+    sheen.addColorStop(0, rgbStr(theme.roadGlint, 0.28));
+    sheen.addColorStop(1, rgbStr(theme.roadGlint, 0));
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, padTop, viewW, padH);
+
+    // Crisp edge line along showcase strip
+    ctx.fillStyle = rgbStr(theme.edgeLine, 0.85);
+    ctx.fillRect(0, padTop + padH * 0.12, viewW, Math.max(2, padH * 0.04));
 
     const u = clamp(Math.min(viewW / 1280, viewH / 820), 0.55, 1.4);
     ctx.textAlign = "center";
@@ -1151,25 +1515,31 @@
     ctx.strokeStyle = "#1a0708";
 
     const title = "OUTRUN";
-    let size = Math.round(96 * u);
+    let size = Math.round(98 * u);
     ctx.font = "italic " + size + "px Impact, 'Arial Black', sans-serif";
     const maxText = viewW * 0.88;
     while (size > 32 && ctx.measureText(title).width > maxText) {
       size -= 4;
       ctx.font = "italic " + size + "px Impact, 'Arial Black', sans-serif";
     }
-    ctx.lineWidth = Math.max(4, size * 0.08);
-    const titleY = viewH * 0.15;
+    ctx.lineWidth = Math.max(4, size * 0.085);
+    const titleY = viewH * 0.16;
     ctx.strokeText(title, viewW / 2, titleY);
-    ctx.fillStyle = "#ffe14a";
+    const titleGrad = ctx.createLinearGradient(0, titleY - size * 0.5, 0, titleY + size * 0.5);
+    titleGrad.addColorStop(0, "#fff7c8");
+    titleGrad.addColorStop(0.45, "#ffe14a");
+    titleGrad.addColorStop(1, "#ff8b2b");
+    ctx.fillStyle = titleGrad;
     ctx.fillText(title, viewW / 2, titleY);
 
     const cars = [SPRITES.player, SPRITES.cars[0], SPRITES.cars[1], SPRITES.cars[2]];
     const slot = viewW / cars.length;
-    const maxH = Math.max(120, footY - titleY - 40 * u);
+    const maxH = Math.max(120, footY - titleY - 48 * u);
     const maxW = slot * 0.84;
     for (let i = 0; i < cars.length; i++) {
-      drawTitleSprite(cars[i], slot * (i + 0.5), footY, maxW, maxH);
+      const cx = slot * (i + 0.5);
+      const sunDir = clamp((cx - sun.x) / (viewW * 0.55), -1, 1);
+      drawTitleSprite(cars[i], cx, footY, maxW, maxH, sunDir, theme.shadowAlpha + 0.14);
     }
 
     const prompt = "Space for at starte";
@@ -1180,7 +1550,7 @@
       ctx.font = ps + "px Impact, 'Arial Black', sans-serif";
     }
     ctx.lineWidth = Math.max(3, 5 * u);
-    const py = footY + (viewH - footY) * 0.52;
+    const py = padTop + padH + (viewH - (padTop + padH)) * 0.52;
     ctx.strokeText(prompt, viewW / 2, py);
     ctx.fillStyle = "#fff1c9";
     ctx.fillText(prompt, viewW / 2, py);
@@ -1197,6 +1567,7 @@
     const playerPercent = segPercent(position + playerZ);
     const playerY = lerp(playerSeg.p1.world.y, playerSeg.p2.world.y, playerPercent);
     const nSeg = segments.length;
+    const theme = getTheme();
 
     let maxY = viewH;
     let lineU = viewH;
@@ -1267,13 +1638,13 @@
       if (!(seg.p1.camera.z <= camDepth ||
             seg.p2.screen.y >= seg.p1.screen.y ||
             seg.p2.screen.y >= maxY)) {
-        const col = seg.dark ? PAL.dark : PAL.light;
         const grade = (seg.p2.world.y - seg.p1.world.y) / SEG;
+        const depth = n / DRAW;
+        const fog = clamp(Math.pow(depth, 1.85) * theme.fogStrength, 0, 0.94);
         span = {
-          grass: grassColor(seg.dark, grassFade()),
-          rumble: col.rumble,
-          lane: col.lane,
-          road: shadeRoad(seg.dark, grade),
+          dark: seg.dark,
+          grade: grade,
+          fog: fog,
           x1: seg.p1.screen.x,
           y1: seg.p1.screen.y,
           w1: seg.p1.screen.w,
@@ -1292,7 +1663,6 @@
     }
 
     const horizonY = Math.max(4, sawRoad ? maxY : viewH * HORIZON);
-    const theme = getTheme();
     const sun = getSunPos(horizonY, theme);
     drawSky(horizonY, theme, sun);
     drawHorizon(horizonY, theme, sun);
@@ -1300,24 +1670,24 @@
     for (let i = layers.length - 1; i >= 0; i--) {
       const layer = layers[i];
       if (layer.span) {
-        drawSeg(layer.span);
-        if (layer.span.finish) drawFinish(layer.span);
+        drawSeg(layer.span, theme, sun);
+        if (layer.span.finish) drawFinish(layer.span, theme);
       }
       const list = layer.sprites;
       const gz = layer.gate ? layer.gate.cz : null;
       if (gz !== null) {
         for (let s = 0; s < list.length; s++) {
-          if (list[s].cz > gz) paintQueued(list[s]);
+          if (list[s].cz > gz) paintQueued(list[s], theme, sun);
         }
-        drawGate(layer.gate);
+        drawGate(layer.gate, theme, sun);
       }
       for (let s = 0; s < list.length; s++) {
         if (gz !== null && list[s].cz > gz) continue;
-        paintQueued(list[s]);
+        paintQueued(list[s], theme, sun);
       }
     }
 
-    drawCar();
+    drawCar(theme, sun);
     drawHud();
     drawBanner();
   }
@@ -1380,7 +1750,23 @@
       sunStripe: lerp(a.sunStripe, b.sunStripe, t),
       mFar: mixMountainStyle(a.mFar, b.mFar, t),
       mMid: mixMountainStyle(a.mMid, b.mMid, t),
-      mNear: mixMountainStyle(a.mNear, b.mNear, t)
+      mNear: mixMountainStyle(a.mNear, b.mNear, t),
+      grassLight: mixRgb(a.grassLight, b.grassLight, t),
+      grassDark: mixRgb(a.grassDark, b.grassDark, t),
+      vergeLight: mixRgb(a.vergeLight, b.vergeLight, t),
+      vergeDark: mixRgb(a.vergeDark, b.vergeDark, t),
+      shoulderLight: mixRgb(a.shoulderLight, b.shoulderLight, t),
+      shoulderDark: mixRgb(a.shoulderDark, b.shoulderDark, t),
+      roadLight: mixRgb(a.roadLight, b.roadLight, t),
+      roadDark: mixRgb(a.roadDark, b.roadDark, t),
+      roadGlint: mixRgb(a.roadGlint, b.roadGlint, t),
+      rumbleLight: mixRgb(a.rumbleLight, b.rumbleLight, t),
+      rumbleDark: mixRgb(a.rumbleDark, b.rumbleDark, t),
+      lane: mixRgb(a.lane, b.lane, t),
+      edgeLine: mixRgb(a.edgeLine, b.edgeLine, t),
+      lampGlow: lerp(a.lampGlow, b.lampGlow, t),
+      fogStrength: lerp(a.fogStrength, b.fogStrength, t),
+      shadowAlpha: lerp(a.shadowAlpha, b.shadowAlpha, t)
     };
   }
 
