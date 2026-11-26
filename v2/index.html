@@ -267,6 +267,14 @@
   let phase = HAS_STAGE_PARAM ? "ready" : "title";
   let stage = INITIAL_STAGE;
   let stageDirect = HAS_STAGE_PARAM && INITIAL_STAGE > 1;
+  let titleStage = INITIAL_STAGE;
+  let titleThemePos = INITIAL_STAGE - 1;
+  let titleButtons = [];
+  const TITLE_STAGES = [
+    { num: 1, label: "1  KYST" },
+    { num: 2, label: "2  EFTERMIDDAG" },
+    { num: 3, label: "3  SOLNEDGANG" }
+  ];
   let grassAge = stageDirect ? 5 : 0;
   let timeLeft = RACE_SECS;
   let countLeft = 0;
@@ -1985,15 +1993,42 @@
     ctx.drawImage(img, sp.x, sp.y, sp.w, sp.h, cx - dw / 2, footY - dh, dw, dh);
   }
 
+  function getTitleTheme() {
+    const p = clamp(titleThemePos, 0, 2);
+    if (p <= 0) return THEMES[0];
+    if (p >= 2) return THEMES[2];
+    if (p < 1) return mixTheme(THEMES[0], THEMES[1], p);
+    return mixTheme(THEMES[1], THEMES[2], p - 1);
+  }
+
+  function roundRectPath(x, y, w, h, r) {
+    const rr = Math.min(r, w * 0.5, h * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    ctx.lineTo(x + rr, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+    ctx.lineTo(x, y + rr);
+    ctx.quadraticCurveTo(x, y, x + rr, y);
+    ctx.closePath();
+  }
+
   function drawTitle() {
-    const theme = THEMES[0];
-    const horizonY = Math.max(4, viewH * 0.60);
-    const sun = { x: viewW * 0.74, y: horizonY * 0.44, r: Math.max(28, viewH * 0.062) };
+    const theme = getTitleTheme();
+    const horizonY = Math.max(4, viewH * 0.58);
+    const sun = {
+      x: viewW * theme.sunBaseX,
+      y: horizonY * theme.sunYFrac,
+      r: Math.max(26, viewH * (theme.sunRadius * 1.12))
+    };
 
     drawSky(horizonY, theme, sun);
     drawHorizon(horizonY, theme, sun);
 
-    const footY = viewH * 0.76;
+    const footY = viewH * 0.72;
 
     // Sunlit coastal verge & grass below the mountains
     const groundGrad = ctx.createLinearGradient(0, horizonY, 0, viewH);
@@ -2004,8 +2039,8 @@
     ctx.fillRect(0, horizonY, viewW, viewH - horizonY);
 
     // Warm asphalt showcase strip with sunlit sheen and curb edge
-    const padTop = footY - Math.max(16, viewH * 0.038);
-    const padH = Math.max(38, viewH * 0.095);
+    const padTop = footY - Math.max(16, viewH * 0.036);
+    const padH = Math.max(36, viewH * 0.088);
     const roadGrad = ctx.createLinearGradient(0, padTop, 0, padTop + padH);
     roadGrad.addColorStop(0, rgbStr(theme.shoulderLight));
     roadGrad.addColorStop(0.10, rgbStr(theme.roadLight));
@@ -2025,9 +2060,9 @@
     ctx.fillStyle = rgbStr(theme.edgeLine, 0.85);
     ctx.fillRect(0, padTop + padH * 0.12, viewW, Math.max(2, padH * 0.04));
 
-    // Framing procedural palms & flowering coastal bushes along the title-screen horizon
-    const pSet = PROC_SETS[0];
-    const palmH = Math.min(viewH * 0.46, viewW * 0.32);
+    // Framing procedural palms & flowering coastal bushes matching the selected stage
+    const pSet = PROC_SETS[clamp(Math.round(titleThemePos), 0, 2)];
+    const palmH = Math.min(viewH * 0.44, viewW * 0.30);
     const bushH = palmH * 0.26;
     const decor = [
       { sp: pSet.palm, x: viewW * 0.06, y: padTop + 8, h: palmH, flip: true },
@@ -2062,7 +2097,7 @@
       ctx.font = "italic " + size + "px Impact, 'Arial Black', sans-serif";
     }
     ctx.lineWidth = Math.max(4, size * 0.085);
-    const titleY = viewH * 0.16;
+    const titleY = viewH * 0.15;
     ctx.strokeText(title, viewW / 2, titleY);
     const titleGrad = ctx.createLinearGradient(0, titleY - size * 0.5, 0, titleY + size * 0.5);
     titleGrad.addColorStop(0, "#fff7c8");
@@ -2073,7 +2108,7 @@
 
     const cars = [SPRITES.player, SPRITES.cars[0], SPRITES.cars[1], SPRITES.cars[2]];
     const slot = viewW / cars.length;
-    const maxH = Math.max(120, footY - titleY - 48 * u);
+    const maxH = Math.max(115, footY - titleY - 46 * u);
     const maxW = slot * 0.84;
     for (let i = 0; i < cars.length; i++) {
       const cx = slot * (i + 0.5);
@@ -2081,15 +2116,66 @@
       drawTitleSprite(cars[i], cx, footY, maxW, maxH, sunDir, theme.shadowAlpha + 0.14);
     }
 
-    const prompt = "Space for at starte";
-    let ps = Math.round(34 * u);
+    // Interactive stage selector pills (keys 1 / 2 / 3, Left / Right, or click)
+    const lowerTop = padTop + padH;
+    const lowerH = Math.max(60, viewH - lowerTop);
+    const btnH = clamp(Math.round(40 * u), 28, 48);
+    const btnGap = Math.round(14 * u);
+    const btnW = clamp(Math.round(Math.min(200 * u, (viewW * 0.90 - btnGap * 2) / 3)), 96, 220);
+    const totalW = btnW * 3 + btnGap * 2;
+    const startX = (viewW - totalW) * 0.5;
+    const btnY = lowerTop + lowerH * 0.28 - btnH * 0.5;
+    const btnFont = clamp(Math.round(20 * u), 13, 24);
+    titleButtons = [];
+
+    for (let i = 0; i < TITLE_STAGES.length; i++) {
+      const st = TITLE_STAGES[i];
+      const bx = startX + i * (btnW + btnGap);
+      const active = titleStage === st.num;
+      titleButtons.push({ stage: st.num, x: bx, y: btnY, w: btnW, h: btnH });
+
+      roundRectPath(bx, btnY, btnW, btnH, btnH * 0.45);
+      if (active) {
+        const bg = ctx.createLinearGradient(0, btnY, 0, btnY + btnH);
+        bg.addColorStop(0, "#fff2a8");
+        bg.addColorStop(0.55, "#ffcf38");
+        bg.addColorStop(1, "#f08a24");
+        ctx.fillStyle = bg;
+        ctx.fill();
+        ctx.lineWidth = Math.max(2, 3 * u);
+        ctx.strokeStyle = "#1a0708";
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = "rgba(12, 10, 24, 0.58)";
+        ctx.fill();
+        ctx.lineWidth = Math.max(1.5, 2 * u);
+        ctx.strokeStyle = "rgba(255, 232, 178, 0.48)";
+        ctx.stroke();
+      }
+
+      ctx.font = "italic " + btnFont + "px Impact, 'Arial Black', sans-serif";
+      if (active) {
+        ctx.fillStyle = "#1a0708";
+        ctx.fillText(st.label, bx + btnW * 0.5, btnY + btnH * 0.52);
+      } else {
+        ctx.lineWidth = Math.max(2, 3 * u);
+        ctx.strokeStyle = "#1a0708";
+        ctx.strokeText(st.label, bx + btnW * 0.5, btnY + btnH * 0.52);
+        ctx.fillStyle = "#fff1c9";
+        ctx.fillText(st.label, bx + btnW * 0.5, btnY + btnH * 0.52);
+      }
+    }
+
+    const prompt = "TRYK SPACE FOR AT STARTE  •  VÆLG BANE MED 1 / 2 / 3";
+    let ps = Math.round(28 * u);
     ctx.font = ps + "px Impact, 'Arial Black', sans-serif";
-    while (ps > 16 && ctx.measureText(prompt).width > maxText) {
+    while (ps > 14 && ctx.measureText(prompt).width > maxText) {
       ps -= 2;
       ctx.font = ps + "px Impact, 'Arial Black', sans-serif";
     }
-    ctx.lineWidth = Math.max(3, 5 * u);
-    const py = padTop + padH + (viewH - (padTop + padH)) * 0.52;
+    ctx.lineWidth = Math.max(3, 4.5 * u);
+    ctx.strokeStyle = "#1a0708";
+    const py = lowerTop + lowerH * 0.74;
     ctx.strokeText(prompt, viewW / 2, py);
     ctx.fillStyle = "#fff1c9";
     ctx.fillText(prompt, viewW / 2, py);
@@ -2746,16 +2832,28 @@
     playFanfare();
   }
 
-  function showTitle() {
-    stage = HAS_STAGE_PARAM ? INITIAL_STAGE : 1;
-    stageDirect = HAS_STAGE_PARAM && INITIAL_STAGE > 1;
+  function selectTitleStage(n) {
+    const next = clamp(n, 1, 3);
+    titleStage = next;
+    stage = next;
+    stageDirect = next > 1;
     grassAge = stageDirect ? 5 : 0;
+    buildCourse(stage);
+    resetRun();
+  }
+
+  function showTitle() {
+    stage = HAS_STAGE_PARAM ? INITIAL_STAGE : titleStage;
+    stageDirect = stage > 1;
+    grassAge = stageDirect ? 5 : 0;
+    titleThemePos = stage - 1;
     buildCourse(stage);
     resetRun();
     phase = HAS_STAGE_PARAM ? "ready" : "title";
   }
 
   function beginCountdown() {
+    canvas.style.cursor = "default";
     resetRun();
     countLeft = COUNT_SECS;
     phase = "count";
@@ -3048,6 +3146,23 @@
     }
     if (k === "ArrowUp" || k === "ArrowDown" || k === "ArrowLeft" || k === "ArrowRight" || k === " " || k === "Spacebar")
       e.preventDefault();
+    if (phase === "title") {
+      if (k === "1" || k === "2" || k === "3") {
+        if (!held[k]) selectTitleStage(parseInt(k, 10));
+        held[k] = true;
+        return;
+      }
+      if (k === "ArrowLeft" || k === "a") {
+        if (!held[k]) selectTitleStage(titleStage > 1 ? titleStage - 1 : 3);
+        held[k] = true;
+        return;
+      }
+      if (k === "ArrowRight" || k === "d") {
+        if (!held[k]) selectTitleStage(titleStage < 3 ? titleStage + 1 : 1);
+        held[k] = true;
+        return;
+      }
+    }
     if (k === "r") {
       if (!held.r) {
         if (phase === "goal" || phase === "fail") showTitle();
@@ -3056,10 +3171,10 @@
       held.r = true;
       return;
     }
-    if (k === " " || k === "Spacebar") {
+    if (k === " " || k === "Spacebar" || (k === "Enter" && phase === "title")) {
       enterFullscreen();
-      if (!held[" "] && (phase === "title" || phase === "ready")) beginCountdown();
-      held[" "] = true;
+      if (!held[k] && (phase === "title" || phase === "ready")) beginCountdown();
+      held[k] = true;
       return;
     }
     held[k] = true;
@@ -3073,8 +3188,30 @@
     for (const k in held) held[k] = false;
   });
 
-  window.addEventListener("click", function onFirstClick() {
-    window.removeEventListener("click", onFirstClick);
+  function hitTitleButton(mx, my) {
+    for (let i = 0; i < titleButtons.length; i++) {
+      const b = titleButtons[i];
+      if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) return b.stage;
+    }
+    return 0;
+  }
+
+  canvas.addEventListener("mousemove", function (e) {
+    if (phase !== "title") {
+      canvas.style.cursor = "default";
+      return;
+    }
+    canvas.style.cursor = hitTitleButton(e.clientX, e.clientY) ? "pointer" : "default";
+  });
+
+  canvas.addEventListener("click", function (e) {
+    if (phase === "title") {
+      const hit = hitTitleButton(e.clientX, e.clientY);
+      if (hit) {
+        selectTitleStage(hit);
+        return;
+      }
+    }
     enterFullscreen();
   });
 
@@ -3095,6 +3232,9 @@
     if (dt > 0.1) dt = 0.1;
     if (dt < 0) dt = 0;
     cloudTime += dt;
+    if (phase === "title") {
+      titleThemePos += ((titleStage - 1) - titleThemePos) * Math.min(1, dt * 8);
+    }
     acc += dt;
     while (acc >= STEP) {
       update(STEP);
